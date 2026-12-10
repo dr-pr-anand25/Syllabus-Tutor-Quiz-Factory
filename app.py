@@ -1,13 +1,15 @@
-﻿import streamlit as st
+﻿import html, json
+import streamlit as st
+import streamlit.components.v1 as components
 from tutor_core import load_kb, get_available_units_and_weeks, get_syllabus_topics, get_topic_parts, answer_question, generate_quiz, grade_quiz
 
 st.set_page_config(page_title="Data Science Text Tutor & Quiz", layout="wide")
 st.markdown("""<style>
-div.block-container{padding-top:1.1rem;padding-bottom:0.5rem;}
-section[data-testid="stSidebar"] div.stButton>button{background:transparent!important;border:none!important;padding:1px 2px!important;min-height:0!important;height:auto!important;text-align:left!important;justify-content:flex-start!important;color:#1a56db!important;text-decoration:underline!important;font-size:0.88rem!important;line-height:1.25!important;box-shadow:none!important;}
-section[data-testid="stSidebar"] div.stButton>button:hover{color:#0f296e!important;background:#eef2ff!important;}
-section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"]{gap:0.18rem!important;}
-section[data-testid="stSidebar"] button[kind="primary"]{background:#d93025!important;color:#fff!important;text-decoration:none!important;padding:0.45rem 0.75rem!important;justify-content:center!important;margin-top:0.4rem!important;}
+div.block-container{padding-top:2.4rem;padding-bottom:0.5rem;}
+section[data-testid="stSidebar"] button[data-testid="baseButton-secondary"]{background:transparent!important;border:none!important;padding:1px 2px!important;min-height:0!important;height:auto!important;text-align:left!important;justify-content:flex-start!important;color:#1a56db!important;text-decoration:underline!important;font-size:0.86rem!important;line-height:1.25!important;box-shadow:none!important;}
+section[data-testid="stSidebar"] button[data-testid="baseButton-secondary"]:hover{color:#0f296e!important;background:#eef2ff!important;}
+section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"]{gap:0.15rem!important;}
+section[data-testid="stSidebar"] button[data-testid="baseButton-primary"]{background:#d93025!important;color:#ffffff!important;border:1px solid #b3261e!important;border-radius:6px!important;text-decoration:none!important;padding:0.45rem 0.75rem!important;justify-content:center!important;margin-top:0.5rem!important;font-weight:600!important;}
 </style>""", unsafe_allow_html=True)
 
 st.markdown("#### P. Rameswara Anand, Asst. Professor, Dept. of CSE, Anurag University")
@@ -30,24 +32,55 @@ with st.sidebar:
         st.session_state.update({"q_on": True, "sub": False, "qs": generate_quiz(kb, sel, 10)})
         st.rerun()
 
+def render_hover_code(lines, exps):
+    rows = []
+    for idx, ln in enumerate(lines):
+        esc = html.escape(ln) if ln.strip() else "&nbsp;"
+        rows.append(f'<div class="cline" data-idx="{idx}" onmouseenter="showExp({idx})"><span class="lno">{idx+1}</span><code>{esc}</code></div>')
+    exps_json = json.dumps(exps)
+    first_exp = html.escape(exps[0]) if exps else ""
+    widget = f"""
+    <div style="display:flex;gap:14px;font-family:system-ui,-apple-system,sans-serif;align-items:stretch;">
+      <div style="flex:1.15;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;">
+        <div style="font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;">Python Program (Hover any line to explain):</div>
+        {''.join(rows)}
+      </div>
+      <div style="flex:1;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:12px;display:flex;flex-direction:column;justify-content:center;">
+        <div id="exp-title" style="font-size:12px;font-weight:700;color:#1d4ed8;margin-bottom:6px;">Line 1 Explanation</div>
+        <div id="exp-body" style="font-size:14px;color:#0f172a;line-height:1.45;">{first_exp}</div>
+      </div>
+    </div>
+    <style>
+      .cline{{padding:4px 8px;border-radius:4px;cursor:pointer;font-family:ui-monospace,Consolas,monospace;font-size:13px;white-space:pre;color:#0f172a;}}
+      .cline:hover,.cline.active{{background:#dbeafe;color:#1e3a8a;font-weight:600;}}
+      .lno{{display:inline-block;width:22px;color:#94a3b8;user-select:none;}}
+    </style>
+    <script>
+      const exps = {exps_json};
+      const cls = document.querySelectorAll('.cline');
+      if(cls.length) cls[0].classList.add('active');
+      function showExp(i){{
+        cls.forEach(el => el.classList.remove('active'));
+        if(cls[i]) cls[i].classList.add('active');
+        document.getElementById('exp-title').innerText = 'Line ' + (i + 1) + ' Explanation';
+        document.getElementById('exp-body').innerText = exps[i] || '';
+      }}
+    </script>
+    """
+    components.html(widget, height=max(135, len(lines) * 32 + 55))
+
 sec = kb["sections"][sel]
 if not st.session_state.get("q_on", False):
     uq = st.text_input("Ask your own question (or click any Syllabus Topic on the left):", value=st.session_state.get("custom_q", ""))
     if uq.strip():
-        title, body, code, cl = answer_question(kb, sel, uq.strip())
+        title, body, raw_lines, exps = answer_question(kb, sel, uq.strip())
     else:
         idx = min(st.session_state.get("t_idx", 0), len(topics) - 1)
-        title, body, code, cl = get_topic_parts(topics[idx])
+        title, body, raw_lines, exps = get_topic_parts(topics[idx])
     st.markdown(f"### {title}")
     st.markdown(body)
-    if code:
-        c_left, c_right = st.columns([1, 1.15])
-        with c_left:
-            st.markdown("**Python Program:**")
-            st.code(code, language="python")
-        with c_right:
-            st.markdown("**Line-by-Line Explanation:**")
-            st.markdown("\n".join("- " + ln for ln in cl) if cl else "Executes the Python snippet.")
+    if raw_lines:
+        render_hover_code(raw_lines, exps)
 else:
     st.subheader(f"Quiz - {sec['title']} (10 Randomized Questions)")
     qs = st.session_state.get("qs", [])
