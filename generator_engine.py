@@ -24,7 +24,7 @@ def parse_sections(text, mode):
         if mode == "Theory Only" and is_lab: return
         if mode == "Lab Only" and not is_lab: return
         syl = " ".join(x.strip() for x in buf if x.strip()) or cur_t
-        pts = [p.strip(" -â€¢") for p in re.split(r"[\-\â€“\â€¢;,\n]+", syl) if len(p.strip()) > 4][:6] or [cur_t]
+        pts = [p.strip(" -Ã¢â‚¬Â¢") for p in re.split(r"[\-\Ã¢â‚¬â€œ\Ã¢â‚¬Â¢;,\n]+", syl) if len(p.strip()) > 4][:6] or [cur_t]
         qb = []
         for idx, pt in enumerate(pts):
             qb.append({"type":"mcq","question":f"[{cur_k}] Which concept belongs to {pt}?","options":[pt,"Unrelated hardware BIOS setting","Deprecated legacy floppy driver","Manual binary punchcard entry"],"answer":pt,"explanation":f"Covered under {cur_k}: {syl[:160]}"})
@@ -33,7 +33,7 @@ def parse_sections(text, mode):
             qb.append({"type":"short","question":f"[{cur_k} Short] Briefly explain {pt}.","answer":f"{pt} is a core topic in {cur_k}.","keywords":[x.lower() for x in w if len(x)>3][:3],"explanation":syl[:180]})
         while len(qb) < 10: qb.extend(qb[:10-len(qb)])
         code = f"# {cur_k}: {pts[0]}\nprint(\x27Practicing {cur_k}\x27)" if is_lab else ""
-        secs[cur_k] = {"kind":"Lab" if is_lab else "Theory","title":f"{cur_k}: {cur_t or pts[0]}","syllabus":syl,"topics":[{"name":p,"summary":f"{p} â€” covered in {cur_k}.","key_points":pts[:4],"code_example":code} for p in pts[:4]],"sample_questions":[f"Explain {p} in {cur_k}." for p in pts[:4]],"quiz_bank":qb[:15]}
+        secs[cur_k] = {"kind":"Lab" if is_lab else "Theory","title":f"{cur_k}: {cur_t or pts[0]}","syllabus":syl,"topics":[{"name":p,"summary":f"{p} Ã¢â‚¬â€ covered in {cur_k}.","key_points":pts[:4],"code_example":code} for p in pts[:4]],"sample_questions":[f"Explain {p} in {cur_k}." for p in pts[:4]],"quiz_bank":qb[:15]}
     for line in text.splitlines():
         m = pat.match(line.strip())
         if m:
