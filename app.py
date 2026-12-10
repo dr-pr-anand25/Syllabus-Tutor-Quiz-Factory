@@ -5,14 +5,14 @@ from tutor_core import load_kb, get_available_units_and_weeks, get_syllabus_topi
 
 st.set_page_config(page_title="Data Science Text Tutor & Quiz", layout="wide")
 st.markdown("""<style>
-div.block-container{padding-top:2.4rem;padding-bottom:0.5rem;}
+div.block-container{padding-top:1.5rem;padding-bottom:0.5rem;}
 section[data-testid="stSidebar"] button[data-testid="baseButton-secondary"]{background:transparent!important;border:none!important;padding:1px 2px!important;min-height:0!important;height:auto!important;text-align:left!important;justify-content:flex-start!important;color:#1a56db!important;text-decoration:underline!important;font-size:0.86rem!important;line-height:1.25!important;box-shadow:none!important;}
 section[data-testid="stSidebar"] button[data-testid="baseButton-secondary"]:hover{color:#0f296e!important;background:#eef2ff!important;}
 section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"]{gap:0.15rem!important;}
-section[data-testid="stSidebar"] button[data-testid="baseButton-primary"]{background:#d93025!important;color:#ffffff!important;border:1px solid #b3261e!important;border-radius:6px!important;text-decoration:none!important;padding:0.45rem 0.75rem!important;justify-content:center!important;margin-top:0.5rem!important;font-weight:600!important;}
+section[data-testid="stSidebar"] button[data-testid="baseButton-primary"]{background:#d93025!important;color:#ffffff!important;border:1px solid #b3261e!important;border-radius:6px!important;text-decoration:none!important;padding:0.42rem 0.75rem!important;justify-content:center!important;margin-top:0.35rem!important;font-weight:600!important;}
+.fac-footer{margin-top:1.1rem;padding-top:0.5rem;border-top:1px solid #e2e8f0;font-size:0.74rem;color:#64748b;line-height:1.3;}
 </style>""", unsafe_allow_html=True)
 
-st.markdown("#### P. Rameswara Anand, Asst. Professor, Dept. of CSE, Anurag University")
 st.markdown("## Data Science Using Python - Interactive Text Tutor & Quiz")
 
 kb = load_kb("kb.json")
@@ -22,15 +22,19 @@ d_idx = opts.index("Unit I") if "Unit I" in opts else 0
 with st.sidebar:
     sel = st.selectbox("Filter by Unit or Lab Week", opts, index=d_idx)
     if st.session_state.get("act") != sel:
-        st.session_state.update({"act": sel, "q_on": False, "qs": [], "sub": False, "t_idx": 0, "custom_q": ""})
+        st.session_state.update({"act": sel, "mode": "topic", "qs": [], "sub": False, "t_idx": 0, "custom_q": ""})
     st.markdown("**Syllabus Topics**")
     topics = get_syllabus_topics(kb, sel)
     for i, t in enumerate(topics):
         if st.button(f"{i+1}. {t['name']}", key=f"tp_{sel}_{i}"):
-            st.session_state.update({"t_idx": i, "q_on": False, "custom_q": ""})
+            st.session_state.update({"t_idx": i, "mode": "topic", "custom_q": ""})
     if st.button("Ready to take Quiz", type="primary", use_container_width=True):
-        st.session_state.update({"q_on": True, "sub": False, "qs": generate_quiz(kb, sel, 10)})
+        st.session_state.update({"mode": "quiz", "sub": False, "qs": generate_quiz(kb, sel, 10)})
         st.rerun()
+    if st.button("Ask your own question", type="primary", use_container_width=True):
+        st.session_state.update({"mode": "ask", "custom_q": ""})
+        st.rerun()
+    st.markdown('<div class="fac-footer">P. Rameswara Anand, Asst. Professor, Dept. of CSE, Anurag University</div>', unsafe_allow_html=True)
 
 def render_hover_code(lines, exps):
     rows = []
@@ -70,17 +74,25 @@ def render_hover_code(lines, exps):
     components.html(widget, height=max(135, len(lines) * 32 + 55))
 
 sec = kb["sections"][sel]
-if not st.session_state.get("q_on", False):
-    uq = st.text_input("Ask your own question (or click any Syllabus Topic on the left):", value=st.session_state.get("custom_q", ""))
-    if uq.strip():
-        title, body, raw_lines, exps = answer_question(kb, sel, uq.strip())
-    else:
-        idx = min(st.session_state.get("t_idx", 0), len(topics) - 1)
-        title, body, raw_lines, exps = get_topic_parts(topics[idx])
+mode = st.session_state.get("mode", "topic")
+
+if mode == "topic":
+    idx = min(st.session_state.get("t_idx", 0), len(topics) - 1)
+    title, body, raw_lines, exps = get_topic_parts(topics[idx])
     st.markdown(f"### {title}")
     st.markdown(body)
     if raw_lines:
         render_hover_code(raw_lines, exps)
+elif mode == "ask":
+    st.subheader("Ask Your Own Question")
+    uq = st.text_input("Type your question about any topic in this course and press Enter:", value=st.session_state.get("custom_q", ""))
+    if uq.strip():
+        st.session_state["custom_q"] = uq.strip()
+        title, body, raw_lines, exps = answer_question(kb, sel, uq.strip())
+        st.markdown(f"### {title}")
+        st.markdown(body)
+        if raw_lines:
+            render_hover_code(raw_lines, exps)
 else:
     st.subheader(f"Quiz - {sec['title']} (10 Randomized Questions)")
     qs = st.session_state.get("qs", [])
